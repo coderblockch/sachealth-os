@@ -1,9 +1,7 @@
 """Unit tests for the database helper layer."""
 
 import database
-from sqlmodel import SQLModel
 from sqlalchemy import inspect
-
 
 
 def test_create_db_and_tables_creates_bed_table(monkeypatch, in_memory_engine):
