@@ -55,7 +55,7 @@
 - **Resilient UI:** live SYSTEM ONLINE / BACKEND OFFLINE badge and friendly error messages when the API is down.
 - **Patients & triage history:** stored triage results, patient search, filtering and pagination, transactional bed assignment.
 - **React + TypeScript app:** typed API client, JWT auth context with protected routes, TanStack Query caching, validated accessible forms, responsive layout (see the Frontend section below).
-- **Tested and automated:** 38 Vitest/React Testing Library tests for the frontend and 83 pytest tests for the API (migration tests also run on PostgreSQL in CI), GitHub Actions CI and CodeQL on every push and pull request.
+- **Tested and automated:** 38 Vitest/React Testing Library tests for the frontend and 86 pytest tests for the API (migration tests also run on PostgreSQL in CI), GitHub Actions CI and CodeQL on every push and pull request.
 
 ## 🛠️ Tech Stack
 
