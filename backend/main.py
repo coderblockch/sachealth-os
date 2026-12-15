@@ -611,10 +611,6 @@ def delete_patient(patient_id: int, user: User = Depends(get_current_user)):
         ).all():
             bed.status, bed.patient, bed.patient_id = "Cleaning", None, None
             session.add(bed)
-        for record in session.exec(
-            select(TriageRecord).where(TriageRecord.patient_id == patient_id)
-        ).all():
-            session.delete(record)
         session.delete(patient)
         session.commit()
 
