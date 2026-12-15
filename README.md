@@ -99,7 +99,7 @@ One web service serves both the UI and the API (same origin, so no CORS in produ
 | `POST /auth/login` · `GET /auth/me` | — · Bearer | JWT login, current user |
 | `GET /beds?status=` · `GET /beds/{id}` | — | Beds ordered by number, optional status filter |
 | `POST /beds` | Bearer | Create a bed (409 if the number exists) |
-| `PATCH /beds/{id}` | Bearer | Update status and/or patient name |
+| `PATCH /beds/{id}` | Bearer | Update status and/or patient (registered patient by `patient_id` or exact name) |
 | `POST /beds/{id}/assign` | Bearer | Put a registered patient in an Available bed (row lock, atomic) |
 | `POST /beds/{id}/discharge` | Bearer | Release a bed → `Cleaning` |
 | `POST /patients` · `GET /patients?q=&limit=&offset=` | Bearer | Register / search patients (paginated) |
