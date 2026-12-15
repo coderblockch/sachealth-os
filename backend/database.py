@@ -3,7 +3,7 @@ import sqlite3
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
-from sqlmodel import SQLModel, create_engine, Session
+from sqlmodel import SQLModel, create_engine
 
 # Default: a local SQLite file (created automatically on first run).
 # Set DATABASE_URL to use another database, e.g. PostgreSQL:
@@ -66,9 +66,3 @@ def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
 def create_db_and_tables():
     # Creates the database file and all tables defined as SQLModel models
     SQLModel.metadata.create_all(engine)
-
-
-def get_session():
-    # Provides a database session for each request, then closes it
-    with Session(engine) as session:
-        yield session

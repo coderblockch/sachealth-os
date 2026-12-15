@@ -32,11 +32,7 @@
 |---|---|---|
 | ![React patient detail](docs/screenshots/react-patient-detail.png) | ![React login](docs/screenshots/react-login.png) | ![React mobile dashboard](docs/screenshots/react-mobile-dashboard.png) |
 
-### Classic dashboard (`/classic`) and API docs
-
-| Dashboard: triage + bed status | Signed in as staff: beds can be updated |
-|---|---|
-| ![SacHealth OS dashboard](docs/screenshot.png) | ![Staff view with bed editing](docs/screenshot-staff.png) |
+### API docs (`/docs`)
 
 | Auto-generated API docs (FastAPI / OpenAPI) |
 |---|
@@ -59,13 +55,13 @@
 - **Resilient UI:** live SYSTEM ONLINE / BACKEND OFFLINE badge and friendly error messages when the API is down.
 - **Patients & triage history:** stored triage results, patient search, filtering and pagination, transactional bed assignment.
 - **React + TypeScript app:** typed API client, JWT auth context with protected routes, TanStack Query caching, validated accessible forms, responsive layout (see the Frontend section below).
-- **Tested and automated:** 38 Vitest/React Testing Library tests for the frontend and 83 pytest tests for the API (migration tests also run on PostgreSQL in CI), GitHub Actions CI and CodeQL on every push and pull request.
+- **Tested and automated:** 38 Vitest/React Testing Library tests for the frontend and 86 pytest tests for the API (migration tests also run on PostgreSQL in CI), GitHub Actions CI and CodeQL on every push and pull request.
 
 ## 🛠️ Tech Stack
 
 | Layer | Technologies |
 |-------|--------------|
-| Frontend | React 18, TypeScript, Vite, React Router, TanStack Query, React Hook Form + Zod, Tailwind CSS (classic page: vanilla JS) |
+| Frontend | React 18, TypeScript, Vite, React Router, TanStack Query, React Hook Form + Zod, Tailwind CSS |
 | Backend | Python, FastAPI, Pydantic, Uvicorn, PyJWT, bcrypt |
 | Database | PostgreSQL (`psycopg`) · SQLite for local dev/tests · SQLModel / SQLAlchemy ORM · Alembic migrations |
 | Testing & CI | pytest, FastAPI TestClient, Vitest, React Testing Library, ESLint, GitHub Actions, CodeQL |
@@ -78,7 +74,7 @@
 ```
 Browser
   ├─ /app/*  ──────────────► FastAPI serves the React build (frontend/dist), SPA fallback to index.html
-  ├─ /classic, /docs ──────► original vanilla-JS dashboard, OpenAPI docs
+  ├─ /docs ───────────────► OpenAPI docs
   └─ fetch + JWT Bearer ───► REST API (/auth /beds /patients /triage /stats)
                                    │
                                    ▼
@@ -91,7 +87,7 @@ Inside the React app:
   AuthContext (token in localStorage, verified with /auth/me) · RequireAuth route guard
 ```
 
-One web service serves both the UI and the API (same origin, so no CORS in production). `/` redirects to the React app at `/app/` when it has been built. The app lives under `/app` so its routes (`/app/beds`, `/app/patients/3`) never collide with API paths (`/beds`, `/patients/3`). Full interactive docs at `/docs`.
+One web service serves both the UI and the API (same origin, so no CORS in production). `/` redirects to the React app at `/app/`. The app lives under `/app` so its routes (`/app/beds`, `/app/patients/3`) never collide with API paths (`/beds`, `/patients/3`). Full interactive docs at `/docs`.
 
 | Endpoint | Auth | Description |
 |----------|------|-------------|
@@ -99,7 +95,7 @@ One web service serves both the UI and the API (same origin, so no CORS in produ
 | `POST /auth/login` · `GET /auth/me` | — · Bearer | JWT login, current user |
 | `GET /beds?status=` · `GET /beds/{id}` | — | Beds ordered by number, optional status filter |
 | `POST /beds` | Bearer | Create a bed (409 if the number exists) |
-| `PATCH /beds/{id}` | Bearer | Update status and/or patient name |
+| `PATCH /beds/{id}` | Bearer | Update status and/or patient (registered patient by `patient_id` or exact name) |
 | `POST /beds/{id}/assign` | Bearer | Put a registered patient in an Available bed (row lock, atomic) |
 | `POST /beds/{id}/discharge` | Bearer | Release a bed → `Cleaning` |
 | `POST /patients` · `GET /patients?q=&limit=&offset=` | Bearer | Register / search patients (paginated) |

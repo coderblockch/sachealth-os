@@ -72,6 +72,7 @@ def test_update_bed_requires_auth(client):
 def test_update_bed_with_token(client):
     token = _token(client)
     bed_id = next(b["id"] for b in client.get("/beds").json() if b["num"] == "103")
+    client.post("/patients", json={"full_name": "Test Patient", "age": 50}, headers=_auth(token))
     response = client.patch(
         f"/beds/{bed_id}",
         json={"status": "Occupied", "patient": "Test Patient"},

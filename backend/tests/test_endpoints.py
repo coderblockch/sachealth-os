@@ -7,11 +7,10 @@ def test_health_returns_liveness_message(client):
     assert response.json() == {"status": "ok", "message": "Sachealth OS is Alive!"}
 
 
-def test_root_serves_frontend_dashboard(client):
-    response = client.get("/")
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/html")
-    assert "SacHealth" in response.text
+def test_root_redirects_to_react_app(client):
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/app/"
 
 
 def test_get_beds_returns_seeded_beds(client):
