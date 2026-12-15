@@ -27,8 +27,6 @@ from models import Bed, Patient, TriageRecord, User, utcnow
 
 logger = logging.getLogger("sachealth")
 
-# The static dashboard lives at the repository root (../index.html).
-FRONTEND_FILE = Path(__file__).resolve().parent.parent / "index.html"
 # The React app (frontend/), built by `npm run build` into frontend/dist and
 # served under /app so its routes never collide with API paths like /beds.
 FRONTEND_DIST = Path(
@@ -267,17 +265,9 @@ def _react_build_files() -> dict[str, Path]:
 
 @app.get("/", include_in_schema=False)
 def frontend():
-    """Send visitors to the React app when it has been built; otherwise serve
-    the original single-file dashboard, so one service hosts UI and API."""
-    if _react_build_available():
-        return RedirectResponse("/app/", status_code=307)
-    return FileResponse(FRONTEND_FILE)
-
-
-@app.get("/classic", include_in_schema=False)
-def classic_dashboard():
-    """The original vanilla-JS dashboard (index.html), kept for reference."""
-    return FileResponse(FRONTEND_FILE)
+    """Send visitors to the React app (/app/). If it has not been built,
+    /app/ answers 404 with the command that builds it."""
+    return RedirectResponse("/app/", status_code=307)
 
 
 @app.get("/app", include_in_schema=False)

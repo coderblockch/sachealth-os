@@ -48,12 +48,12 @@ def test_api_routes_still_win_over_the_spa(client, dist):
     assert client.get("/docs").status_code == 200
 
 
-def test_classic_dashboard_stays_reachable(client, dist):
-    response = client.get("/classic")
-    assert response.status_code == 200 and "SacHealth" in response.text
+def test_classic_dashboard_was_removed(client, dist):
+    assert client.get("/classic").status_code == 404
 
 
 def test_app_returns_404_when_not_built(client, tmp_path, monkeypatch):
     monkeypatch.setattr(main, "FRONTEND_DIST", tmp_path / "nope")
     assert client.get("/app/").status_code == 404
-    assert "SacHealth" in client.get("/").text  # falls back to the classic page
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307 and response.headers["location"] == "/app/"

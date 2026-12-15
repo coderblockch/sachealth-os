@@ -169,7 +169,7 @@ Also in CI: **ESLint** (React hooks rules, zero warnings), **TypeScript strict m
 
 - `npm run dev`: Vite dev server on `:5173`. `vite.config.ts` **proxies** `/auth`, `/beds`, … to FastAPI on `:8000`, so the browser sees one origin like in production. CORS also allows `localhost:5173` if you call the API directly.
 - `npm run build`: type-checks, then writes static files to `frontend/dist` (`base: "/app/"` makes asset URLs start with `/app/`).
-- In production, **one Render web service** does it all. The build command runs `pip install …` and then `npm ci && npm run build`; FastAPI serves `frontend/dist` at `/app`, the API at its usual paths, and `/` redirects to `/app/`. If the build is missing, `/` falls back to the classic page.
+- In production, **one Render web service** does it all. The build command runs `pip install …` and then `npm ci && npm run build`; FastAPI serves `frontend/dist` at `/app`, the API at its usual paths, and `/` redirects to `/app/`. If the build is missing, `/app/` answers 404 with the command that builds it.
 
 ---
 
