@@ -162,6 +162,7 @@ class LoginRequest(BaseModel):
 class BedUpdate(BaseModel):
     status: Optional[BedStatus] = None
     patient: Optional[str] = Field(default=None, max_length=120)
+    patient_id: Optional[int] = Field(default=None, gt=0)
 
 
 # Strings are stripped *before* length validation, so "   " is rejected (422).
@@ -335,25 +336,42 @@ def get_beds(status: Optional[BedStatus] = None):
 
 @app.patch("/beds/{bed_id}")
 def update_bed(bed_id: int, data: BedUpdate, user: User = Depends(get_current_user)):
-    """Update a bed's status and/or patient. Requires a logged-in staff user."""
+    """Update a bed's status and/or patient. Requires a logged-in staff user.
+
+    The patient must be a registered patient, given by ``patient_id`` or by a
+    name that matches exactly one patient. The same rules as ``/assign`` apply:
+    a patient can occupy only one bed (409) and an "Occupied" bed needs a linked
+    patient (400). Setting "Available" or "Cleaning" clears the patient."""
     changes = data.model_dump(exclude_unset=True)
     with Session(engine) as session:
-        bed = session.get(Bed, bed_id)
-        if bed is None:
-            raise HTTPException(status_code=404, detail="Bed not found")
-        if "status" in changes and changes["status"] is not None:
-            bed.status = changes["status"]
-        if "patient" in changes:
-            patient = (changes["patient"] or "").strip() or None
-            if patient != bed.patient:
-                # A different free-text name no longer refers to the registered patient.
-                bed.patient_id = None
-            bed.patient = patient
-        if bed.status in ("Available", "Cleaning"):
-            bed.patient = None
-            bed.patient_id = None
+        bed = _get_bed_or_404(session, bed_id)
+        status = changes.get("status") or bed.status
+        if status in FREE_BED_STATUSES:
+            bed.patient, bed.patient_id = None, None
+        else:
+            patient = _patient_for_bed_update(session, bed, changes)
+            if patient is not None:
+                current = session.exec(
+                    select(Bed).where(Bed.patient_id == patient.id, Bed.id != bed.id)
+                ).first()
+                if current is not None:
+                    raise HTTPException(
+                        status_code=409, detail=f"Patient already assigned to bed {current.num}"
+                    )
+                bed.patient_id, bed.patient = patient.id, patient.full_name
+            if status == "Occupied" and bed.patient_id is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail="An Occupied bed needs a registered patient (send patient_id)",
+                )
+        bed.status = status
         session.add(bed)
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError:
+            # Unique constraint on bed.patient_id caught a concurrent assignment.
+            session.rollback()
+            raise HTTPException(status_code=409, detail="Patient already assigned to a bed")
         session.refresh(bed)
         logger.info("Bed %s updated by user %s", bed.num, user.id)
         return bed
@@ -421,6 +439,47 @@ def _get_bed_or_404(session: Session, bed_id: int) -> Bed:
     if bed is None:
         raise HTTPException(status_code=404, detail="Bed not found")
     return bed
+
+
+# Statuses in which a bed holds nobody; setting one clears the patient.
+FREE_BED_STATUSES = ("Available", "Cleaning")
+
+
+def _patient_for_bed_update(session: Session, bed: Bed, changes: dict) -> Optional[Patient]:
+    """The registered patient a PATCH /beds request points at (locked), or None
+    when the request does not change the patient.
+
+    An empty name clears the patient. Re-sending the name already shown on the
+    bed keeps its link, so a status-only edit from a form does not unlink it."""
+    if changes.get("patient_id") is not None:
+        patient = _lock_patient(session, changes["patient_id"])
+        name = (changes.get("patient") or "").strip()
+        if name and name.lower() != patient.full_name.strip().lower():
+            raise HTTPException(
+                status_code=400, detail="patient and patient_id refer to different people"
+            )
+        return patient
+    if "patient" not in changes:
+        return None
+    name = (changes["patient"] or "").strip()
+    if not name:
+        bed.patient, bed.patient_id = None, None
+        return None
+    if bed.patient_id is not None and name.lower() == (bed.patient or "").strip().lower():
+        return None
+    matches = session.exec(
+        select(Patient).where(func.lower(Patient.full_name) == name.lower()).limit(2)
+    ).all()
+    if not matches:
+        raise HTTPException(
+            status_code=400,
+            detail=f"No registered patient named '{name}'; register them first or send patient_id",
+        )
+    if len(matches) > 1:
+        raise HTTPException(
+            status_code=409, detail=f"More than one patient is named '{name}'; send patient_id"
+        )
+    return _lock_patient(session, matches[0].id)
 
 
 @app.post("/beds/{bed_id}/assign")

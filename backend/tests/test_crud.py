@@ -188,12 +188,63 @@ def test_assign_rejects_unavailable_bed_and_double_booking(client, auth):
     assert client.post(f"/beds/{other}/assign", json={"patient_id": 9999}, headers=auth).status_code == 404
 
 
-def test_patching_patient_name_unlinks_registered_patient(client, auth):
+def test_patching_unregistered_patient_name_is_rejected(client, auth):
     patient = _new_patient(client, auth)
     bed_id = _bed_id(client, "103")
     client.post(f"/beds/{bed_id}/assign", json={"patient_id": patient["id"]}, headers=auth)
-    bed = client.patch(f"/beds/{bed_id}", json={"patient": "Walk-in"}, headers=auth).json()
-    assert bed["patient"] == "Walk-in" and bed["patient_id"] is None
+    response = client.patch(f"/beds/{bed_id}", json={"patient": "Walk-in"}, headers=auth)
+    assert response.status_code == 400
+    bed = client.get(f"/beds/{bed_id}").json()
+    assert bed["patient"] == "Ana Test" and bed["patient_id"] == patient["id"]
+
+
+def test_patch_occupied_without_patient_is_rejected(client, auth):
+    bed_id = _bed_id(client, "103")
+    response = client.patch(f"/beds/{bed_id}", json={"status": "Occupied"}, headers=auth)
+    assert response.status_code == 400
+    blank = client.patch(f"/beds/{bed_id}", json={"status": "Occupied", "patient": "  "}, headers=auth)
+    assert blank.status_code == 400
+    assert client.get(f"/beds/{bed_id}").json()["status"] == "Available"
+
+
+def test_patch_rejects_patient_already_in_another_bed(client, auth):
+    patient = _new_patient(client, auth)
+    client.post(f"/beds/{_bed_id(client, '103')}/assign", json={"patient_id": patient["id"]}, headers=auth)
+    other = client.post("/beds", json={"num": "301"}, headers=auth).json()["id"]
+    by_id = client.patch(
+        f"/beds/{other}", json={"status": "Occupied", "patient_id": patient["id"]}, headers=auth
+    )
+    assert by_id.status_code == 409 and "103" in by_id.json()["detail"]
+    by_name = client.patch(f"/beds/{other}", json={"status": "Occupied", "patient": "ana test"}, headers=auth)
+    assert by_name.status_code == 409
+    bed = client.get(f"/beds/{other}").json()
+    assert bed["status"] == "Available" and bed["patient_id"] is None
+
+
+def test_patch_valid_update_links_registered_patient(client, auth):
+    patient = _new_patient(client, auth)
+    bed_id = _bed_id(client, "103")
+    bed = client.patch(
+        f"/beds/{bed_id}", json={"status": "Occupied", "patient_id": patient["id"]}, headers=auth
+    ).json()
+    assert bed["status"] == "Occupied" and bed["patient_id"] == patient["id"]
+    assert bed["patient"] == "Ana Test"
+    assert client.get(f"/patients/{patient['id']}", headers=auth).json()["current_bed"] == "103"
+
+    freed = client.patch(f"/beds/{bed_id}", json={"status": "Available"}, headers=auth).json()
+    assert freed["patient"] is None and freed["patient_id"] is None
+
+
+def test_patch_rejects_unknown_mismatched_or_ambiguous_patient(client, auth):
+    bed_id = _bed_id(client, "103")
+    unknown = client.patch(f"/beds/{bed_id}", json={"status": "Occupied", "patient_id": 9999}, headers=auth)
+    assert unknown.status_code == 404
+    patient = _new_patient(client, auth)
+    mismatch = {"status": "Occupied", "patient_id": patient["id"], "patient": "Someone Else"}
+    assert client.patch(f"/beds/{bed_id}", json=mismatch, headers=auth).status_code == 400
+    _new_patient(client, auth)  # a second "Ana Test"
+    ambiguous = client.patch(f"/beds/{bed_id}", json={"status": "Occupied", "patient": "Ana Test"}, headers=auth)
+    assert ambiguous.status_code == 409
 
 
 def test_delete_patient_cascades_history_and_frees_bed(client, auth, patched_engine):
